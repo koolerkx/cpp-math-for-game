@@ -1,6 +1,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 #include "Math.h"
 
@@ -685,6 +686,126 @@ void TestTransformNormal() {
   std::cout << "  TransformNormal: PASSED" << std::endl;
 }
 
+void TestEdgeCases() {
+  std::cout << "Testing edge cases..." << std::endl;
+
+  // Division by zero -> NaN/Inf
+  {
+    Math::Vector3 v(1.0f, 2.0f, 3.0f);
+    v /= 0.0f;
+    assert(!Math::IsFinite(v));
+  }
+
+  // Zero-length normalize -> NaN (DirectXMath returns QNaN for zero-length vectors)
+  {
+    Math::Vector3 zero = Math::Vector3::Zero;
+    Math::Vector3 normalized = zero.Normalized();
+    // DirectXMath XMVector3Normalize returns QNaN (quiet NaN) for zero vectors
+    // Check that result is either NaN or zero (implementation-defined)
+    bool isNanOrZero = !Math::IsFinite(normalized) ||
+                       (normalized.x == 0.0f && normalized.y == 0.0f && normalized.z == 0.0f);
+    assert(isNanOrZero);
+  }
+
+  // Singular matrix inverse -> NaN
+  {
+    Math::Matrix4 singular;
+    singular(0, 0) = 0.0f;
+    singular(1, 1) = 0.0f;
+    singular(2, 2) = 0.0f;
+    singular(3, 3) = 0.0f;
+    Math::Matrix4 inv = singular.Inverted();
+    assert(!Math::IsFinite(inv));
+  }
+
+  // Zero-axis CreateFromAxisAngle -> NaN (skipped: DirectXMath asserts in debug mode)
+  // In release builds, this would return NaN quaternion
+  // {
+  //   Math::Quaternion q = Math::Quaternion::CreateFromAxisAngle(Math::Vector3::Zero, Math::PiOver2);
+  //   assert(!Math::IsFinite(q));
+  // }
+
+  // Collinear points Plane -> degenerate normal (cross product is zero, normalized gives NaN or zero)
+  {
+    Math::Vector3 a(0.0f, 0.0f, 0.0f);
+    Math::Vector3 b(1.0f, 0.0f, 0.0f);
+    Math::Vector3 c(2.0f, 0.0f, 0.0f);  // Collinear with a and b
+    Math::Plane plane(a, b, c);
+    // Cross product of collinear vectors is zero, normalization result is implementation-defined
+    bool isDegenerateNormal = !Math::IsFinite(plane.normal) ||
+                              (plane.normal.x == 0.0f && plane.normal.y == 0.0f && plane.normal.z == 0.0f);
+    assert(isDegenerateNormal);
+  }
+
+  // Lerp extrapolation (t=2 -> extrapolates beyond b)
+  {
+    float result = Math::Lerp(0.0f, 10.0f, 2.0f);
+    assert(ApproxEqual(result, 20.0f));
+  }
+
+  // LerpClamped clamps (t=2 -> clamped to 1, so returns b)
+  {
+    float result = Math::LerpClamped(0.0f, 10.0f, 2.0f);
+    assert(ApproxEqual(result, 10.0f));
+
+    float resultNeg = Math::LerpClamped(0.0f, 10.0f, -1.0f);
+    assert(ApproxEqual(resultNeg, 0.0f));
+  }
+
+  // Vector LerpClamped
+  {
+    Math::Vector3 a = Math::Vector3::Zero;
+    Math::Vector3 b = Math::Vector3::One;
+    Math::Vector3 result = Math::Vector3::LerpClamped(a, b, 2.0f);
+    assert(ApproxEqual(result, Math::Vector3::One));
+  }
+
+  // AABB auto-flip (min > max becomes valid)
+  {
+    Math::AABB box(Math::Vector3(10.0f, 10.0f, 10.0f), Math::Vector3(0.0f, 0.0f, 0.0f));
+    assert(ApproxEqual(box.min, Math::Vector3(0.0f, 0.0f, 0.0f)));
+    assert(ApproxEqual(box.max, Math::Vector3(10.0f, 10.0f, 10.0f)));
+  }
+
+  // IntersectsSigned with origin inside sphere -> negative t
+  {
+    Math::Sphere sphere(Math::Vector3::Zero, 10.0f);
+    Math::Ray ray(Math::Vector3::Zero, Math::Vector3::UnitZ);  // Origin inside sphere
+    float distance = 0.0f;
+    bool hit = Math::IntersectsSigned(ray, sphere, distance);
+    assert(hit);
+    assert(distance < 0.0f);  // Should be negative since we're inside
+  }
+
+  // IntersectsSigned with origin inside AABB -> negative t
+  {
+    Math::AABB box(Math::Vector3(-10.0f, -10.0f, -10.0f), Math::Vector3(10.0f, 10.0f, 10.0f));
+    Math::Ray ray(Math::Vector3::Zero, Math::Vector3::UnitZ);  // Origin inside box
+    float distance = 0.0f;
+    bool hit = Math::IntersectsSigned(ray, box, distance);
+    assert(hit);
+    assert(distance < 0.0f);  // Should be negative since we're inside
+  }
+
+  // IsFinite / AssertFinite validation
+  {
+    assert(Math::IsFinite(1.0f));
+    assert(!Math::IsFinite(std::numeric_limits<float>::infinity()));
+    assert(!Math::IsFinite(std::nanf("")));
+
+    Math::Vector3 finiteVec(1.0f, 2.0f, 3.0f);
+    assert(Math::IsFinite(finiteVec));
+
+    Math::Vector3 nanVec(std::nanf(""), 2.0f, 3.0f);
+    assert(!Math::IsFinite(nanVec));
+
+    Math::Quaternion finiteQuat = Math::Quaternion::Identity;
+    assert(Math::IsFinite(finiteQuat));
+  }
+
+  std::cout << "  Edge cases: PASSED" << std::endl;
+}
+
 void TestViewProjectionMatrices() {
   std::cout << "Testing view/projection matrices..." << std::endl;
 
@@ -737,6 +858,7 @@ int main() {
   TestCollisionPrimitives();
   TestIntersections();
   TestViewProjectionMatrices();
+  TestEdgeCases();
 
   std::cout << std::endl;
   std::cout << "=== All tests PASSED! ===" << std::endl;

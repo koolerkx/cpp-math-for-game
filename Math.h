@@ -1,15 +1,15 @@
 #pragma once
 #include <DirectXMath.h>
 
-#include <cmath>
+#include <numbers>
 
 namespace Math {
 
 // Constants & Utility Functions
-constexpr float Pi = 3.1415926535f;
-constexpr float TwoPi = 6.2831853071f;
-constexpr float PiOver2 = 1.5707963267f;
-constexpr float PiOver4 = 0.7853981633f;
+[[maybe_unused]] constexpr float Pi = std::numbers::pi_v<float>;
+[[maybe_unused]] constexpr float TwoPi = 2 * Pi;
+[[maybe_unused]] constexpr float PiOver2 = Pi * 0.5f;
+[[maybe_unused]] constexpr float PiOver4 = Pi * 0.25f;
 
 constexpr float ToRadians(float degrees) {
   return degrees * Pi / 180.0f;
@@ -24,7 +24,9 @@ bool NearEqual(float a, float b, float epsilon = 0.001f);
 
 // Clamping & Lerp
 float Clamp(float value, float min, float max);
+// t is not clamped; values outside [0,1] extrapolate
 float Lerp(float a, float b, float t);
+float LerpClamped(float a, float b, float t);
 
 // Min/Max
 float Min(float a, float b);
@@ -39,6 +41,32 @@ float Asin(float value);
 float Acos(float value);
 float Atan2(float y, float x);
 float Sqrt(float value);
+
+// Forward declarations for validation helpers
+struct Vector2;
+struct Vector3;
+struct Vector4;
+struct Matrix3;
+struct Matrix4;
+struct Quaternion;
+
+// Validation helpers - returns true if all components are finite (not NaN or Inf)
+bool IsFinite(float value);
+bool IsFinite(const Vector2& v);
+bool IsFinite(const Vector3& v);
+bool IsFinite(const Vector4& v);
+bool IsFinite(const Matrix3& m);
+bool IsFinite(const Matrix4& m);
+bool IsFinite(const Quaternion& q);
+
+// Debug assertions - asserts if value contains NaN or Inf
+void AssertFinite(float value);
+void AssertFinite(const Vector2& v);
+void AssertFinite(const Vector3& v);
+void AssertFinite(const Vector4& v);
+void AssertFinite(const Matrix3& m);
+void AssertFinite(const Matrix4& m);
+void AssertFinite(const Quaternion& q);
 
 // Vector2 - 2D Vector
 struct Vector2 : public DirectX::XMFLOAT2 {
@@ -62,6 +90,7 @@ struct Vector2 : public DirectX::XMFLOAT2 {
   Vector2& operator+=(const Vector2& v);
   Vector2& operator-=(const Vector2& v);
   Vector2& operator*=(float s);
+  // Returns NaN/Inf if s == 0
   Vector2& operator/=(float s);
 
   // Element access
@@ -75,6 +104,7 @@ struct Vector2 : public DirectX::XMFLOAT2 {
   float Cross(const Vector2& v) const;
 
   void Normalize();
+  // Returns NaN if zero-length
   Vector2 Normalized() const;
 
   Vector2 Perp() const;
@@ -82,7 +112,9 @@ struct Vector2 : public DirectX::XMFLOAT2 {
   // Static utilities
   static float Distance(const Vector2& a, const Vector2& b);
   static float DistanceSquared(const Vector2& a, const Vector2& b);
+  // t is not clamped; values outside [0,1] extrapolate
   static Vector2 Lerp(const Vector2& a, const Vector2& b, float t);
+  static Vector2 LerpClamped(const Vector2& a, const Vector2& b, float t);
   static Vector2 Min(const Vector2& a, const Vector2& b);
   static Vector2 Max(const Vector2& a, const Vector2& b);
 };
@@ -122,6 +154,7 @@ struct Vector3 : public DirectX::XMFLOAT3 {
   Vector3& operator+=(const Vector3& v);
   Vector3& operator-=(const Vector3& v);
   Vector3& operator*=(float s);
+  // Returns NaN/Inf if s == 0
   Vector3& operator/=(float s);
 
   // Element access
@@ -135,6 +168,7 @@ struct Vector3 : public DirectX::XMFLOAT3 {
   Vector3 Cross(const Vector3& v) const;
 
   void Normalize();
+  // Returns NaN if zero-length
   Vector3 Normalized() const;
 
   // Projection & Reflection
@@ -145,7 +179,9 @@ struct Vector3 : public DirectX::XMFLOAT3 {
   static float Distance(const Vector3& a, const Vector3& b);
   static float DistanceSquared(const Vector3& a, const Vector3& b);
   static float Angle(const Vector3& a, const Vector3& b);
+  // t is not clamped; values outside [0,1] extrapolate
   static Vector3 Lerp(const Vector3& a, const Vector3& b, float t);
+  static Vector3 LerpClamped(const Vector3& a, const Vector3& b, float t);
   static Vector3 Slerp(const Vector3& a, const Vector3& b, float t);
   static Vector3 Min(const Vector3& a, const Vector3& b);
   static Vector3 Max(const Vector3& a, const Vector3& b);
@@ -188,6 +224,7 @@ struct Vector4 : public DirectX::XMFLOAT4 {
   Vector4& operator+=(const Vector4& v);
   Vector4& operator-=(const Vector4& v);
   Vector4& operator*=(float s);
+  // Returns NaN/Inf if s == 0
   Vector4& operator/=(float s);
 
   // Element access
@@ -200,10 +237,16 @@ struct Vector4 : public DirectX::XMFLOAT4 {
   float Dot(const Vector4& v) const;
 
   void Normalize();
+  // Returns NaN if zero-length
   Vector4 Normalized() const;
 
   // Convert to Vector3 (drop w)
   Vector3 ToVector3() const;
+
+  // Static utilities
+  // t is not clamped; values outside [0,1] extrapolate
+  static Vector4 Lerp(const Vector4& a, const Vector4& b, float t);
+  static Vector4 LerpClamped(const Vector4& a, const Vector4& b, float t);
 };
 
 // Global operators
@@ -242,6 +285,7 @@ struct Matrix3 : public DirectX::XMFLOAT3X3 {
   Vector3 operator*(const Vector3& v) const;
 
   Matrix3 Transposed() const;
+  // Returns NaN matrix if singular (det == 0)
   Matrix3 Inverted() const;
   float Determinant() const;
 
@@ -281,6 +325,7 @@ struct Matrix4 : public DirectX::XMFLOAT4X4 {
   Vector3 TransformNormal(const Vector3& normal) const;
 
   Matrix4 Transposed() const;
+  // Returns NaN matrix if singular (det == 0)
   Matrix4 Inverted() const;
   float Determinant() const;
 
@@ -346,6 +391,7 @@ struct Quaternion : public DirectX::XMFLOAT4 {
   Vector3 ToEulerAngles() const;
 
   // Static creation
+  // Returns NaN quaternion if axis is zero-length
   static Quaternion CreateFromAxisAngle(const Vector3& axis, float angle);
   static Quaternion CreateFromEulerAngles(float pitch, float yaw, float roll);
   static Quaternion CreateFromRotationMatrix(const Matrix4& m);
@@ -379,6 +425,7 @@ struct Plane {
 
   Plane();
   Plane(const Vector3& normal, float d);
+  // normal is NaN if points are collinear
   Plane(const Vector3& a, const Vector3& b, const Vector3& c);
 
   float SignedDistance(const Vector3& point) const;
@@ -414,8 +461,13 @@ struct AABB {
 };
 
 // Intersection tests
+// Returns t >= 0; use IntersectsSigned for negative t when inside
 bool Intersects(const Ray& ray, const Plane& plane, float& outDistance);
 bool Intersects(const Ray& ray, const Sphere& sphere, float& outDistance);
 bool Intersects(const Ray& ray, const AABB& box, float& outDistance);
+
+// Signed intersection tests - returns negative outDistance if ray origin is inside the primitive
+bool IntersectsSigned(const Ray& ray, const Sphere& sphere, float& outDistance);
+bool IntersectsSigned(const Ray& ray, const AABB& box, float& outDistance);
 
 }  // namespace Math

@@ -1,10 +1,80 @@
 #include "Math.h"
 
+#include <cassert>
+#include <cmath>
 #include <limits>
+
 
 using namespace DirectX;
 
 namespace Math {
+
+// Validation helpers
+bool IsFinite(float value) {
+  return std::isfinite(value);
+}
+
+bool IsFinite(const Vector2& v) {
+  return std::isfinite(v.x) && std::isfinite(v.y);
+}
+
+bool IsFinite(const Vector3& v) {
+  return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+bool IsFinite(const Vector4& v) {
+  return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z) && std::isfinite(v.w);
+}
+
+bool IsFinite(const Matrix3& m) {
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      if (!std::isfinite(m.m[i][j])) return false;
+    }
+  }
+  return true;
+}
+
+bool IsFinite(const Matrix4& m) {
+  for (int i = 0; i < 4; ++i) {
+    for (int j = 0; j < 4; ++j) {
+      if (!std::isfinite(m.m[i][j])) return false;
+    }
+  }
+  return true;
+}
+
+bool IsFinite(const Quaternion& q) {
+  return std::isfinite(q.x) && std::isfinite(q.y) && std::isfinite(q.z) && std::isfinite(q.w);
+}
+
+void AssertFinite(float value) {
+  assert(IsFinite(value) && "Value is NaN or Inf");
+}
+
+void AssertFinite(const Vector2& v) {
+  assert(IsFinite(v) && "Vector2 contains NaN or Inf");
+}
+
+void AssertFinite(const Vector3& v) {
+  assert(IsFinite(v) && "Vector3 contains NaN or Inf");
+}
+
+void AssertFinite(const Vector4& v) {
+  assert(IsFinite(v) && "Vector4 contains NaN or Inf");
+}
+
+void AssertFinite(const Matrix3& m) {
+  assert(IsFinite(m) && "Matrix3 contains NaN or Inf");
+}
+
+void AssertFinite(const Matrix4& m) {
+  assert(IsFinite(m) && "Matrix4 contains NaN or Inf");
+}
+
+void AssertFinite(const Quaternion& q) {
+  assert(IsFinite(q) && "Quaternion contains NaN or Inf");
+}
 
 // Utility Functions
 bool NearZero(float val, float epsilon) {
@@ -21,8 +91,13 @@ float Clamp(float value, float min, float max) {
   return value;
 }
 
+// t is not clamped; values outside [0,1] extrapolate
 float Lerp(float a, float b, float t) {
   return a + t * (b - a);
+}
+
+float LerpClamped(float a, float b, float t) {
+  return Lerp(a, b, Clamp(t, 0.0f, 1.0f));
 }
 
 float Min(float a, float b) {
@@ -162,8 +237,13 @@ float Vector2::DistanceSquared(const Vector2& a, const Vector2& b) {
   return (b - a).LengthSquared();
 }
 
+// t is not clamped; values outside [0,1] extrapolate
 Vector2 Vector2::Lerp(const Vector2& a, const Vector2& b, float t) {
   return Vector2(XMVectorLerp(a, b, t));
+}
+
+Vector2 Vector2::LerpClamped(const Vector2& a, const Vector2& b, float t) {
+  return Lerp(a, b, Clamp(t, 0.0f, 1.0f));
 }
 
 Vector2 Vector2::Min(const Vector2& a, const Vector2& b) {
@@ -319,8 +399,13 @@ float Vector3::Angle(const Vector3& a, const Vector3& b) {
   return Acos(dot);
 }
 
+// t is not clamped; values outside [0,1] extrapolate
 Vector3 Vector3::Lerp(const Vector3& a, const Vector3& b, float t) {
   return Vector3(XMVectorLerp(a, b, t));
+}
+
+Vector3 Vector3::LerpClamped(const Vector3& a, const Vector3& b, float t) {
+  return Lerp(a, b, Clamp(t, 0.0f, 1.0f));
 }
 
 Vector3 Vector3::Slerp(const Vector3& a, const Vector3& b, float t) {
@@ -482,6 +567,15 @@ Vector4 Vector4::Normalized() const {
 
 Vector3 Vector4::ToVector3() const {
   return Vector3(x, y, z);
+}
+
+// t is not clamped; values outside [0,1] extrapolate
+Vector4 Vector4::Lerp(const Vector4& a, const Vector4& b, float t) {
+  return Vector4(XMVectorLerp(a, b, t));
+}
+
+Vector4 Vector4::LerpClamped(const Vector4& a, const Vector4& b, float t) {
+  return Lerp(a, b, Clamp(t, 0.0f, 1.0f));
 }
 
 Vector4 operator+(Vector4 a, const Vector4& b) {
@@ -990,7 +1084,8 @@ bool Sphere::Intersects(const Sphere& other) const {
 AABB::AABB() : min(Vector3::Zero), max(Vector3::Zero) {
 }
 
-AABB::AABB(const Vector3& min, const Vector3& max) : min(min), max(max) {
+// Auto-flips to ensure min <= max
+AABB::AABB(const Vector3& min, const Vector3& max) : min(Vector3::Min(min, max)), max(Vector3::Max(min, max)) {
 }
 
 Vector3 AABB::GetCenter() const {
@@ -1081,6 +1176,46 @@ bool Intersects(const Ray& ray, const AABB& box, float& outDistance) {
   }
 
   outDistance = tmin;
+  return true;
+}
+
+// Signed intersection - returns negative outDistance if ray origin is inside the sphere
+bool IntersectsSigned(const Ray& ray, const Sphere& sphere, float& outDistance) {
+  Vector3 oc = ray.origin - sphere.center;
+  float a = ray.direction.Dot(ray.direction);
+  float b = 2.0f * oc.Dot(ray.direction);
+  float c = oc.Dot(oc) - sphere.radius * sphere.radius;
+  float discriminant = b * b - 4.0f * a * c;
+
+  if (discriminant < 0.0f) return false;
+
+  // Always return near intersection (may be negative if inside)
+  outDistance = (-b - Sqrt(discriminant)) / (2.0f * a);
+  return true;
+}
+
+// Signed intersection - returns negative outDistance if ray origin is inside the AABB
+bool IntersectsSigned(const Ray& ray, const AABB& box, float& outDistance) {
+  float tmin = -std::numeric_limits<float>::max();
+  float tmax = std::numeric_limits<float>::max();
+
+  for (int i = 0; i < 3; ++i) {
+    if (NearZero(ray.direction[i])) {
+      if (ray.origin[i] < box.min[i] || ray.origin[i] > box.max[i]) {
+        return false;
+      }
+    } else {
+      float invD = 1.0f / ray.direction[i];
+      float t1 = (box.min[i] - ray.origin[i]) * invD;
+      float t2 = (box.max[i] - ray.origin[i]) * invD;
+      if (t1 > t2) std::swap(t1, t2);
+      tmin = Max(tmin, t1);
+      tmax = Min(tmax, t2);
+      if (tmin > tmax) return false;
+    }
+  }
+
+  outDistance = tmin;  // May be negative if inside
   return true;
 }
 
