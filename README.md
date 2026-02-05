@@ -661,7 +661,70 @@ static Quaternion FromToRotation(const Vector3& from, const Vector3& to);
 
 ---
 
-### Collision Primitives
+### 2D Collision Primitives
+
+#### Circle
+
+```cpp
+struct Circle {
+    Vector2 center;
+    float radius;
+
+    Circle();                               // center=(0,0), radius=0
+    Circle(const Vector2& center, float radius);
+    bool Contains(const Vector2& point) const;
+    bool Intersects(const Circle& other) const;
+};
+```
+
+**Contains Point**
+
+$$\|\mathbf{p} - \mathbf{c}\|^2 \leq r^2$$
+
+**Circle-Circle Intersection**
+
+$$\|\mathbf{c}_1 - \mathbf{c}_2\|^2 \leq (r_1 + r_2)^2$$
+
+#### Rect (2D AABB)
+
+```cpp
+struct Rect {
+    Vector2 min;
+    Vector2 max;
+
+    Rect();                                 // min=(0,0), max=(0,0)
+    Rect(const Vector2& min, const Vector2& max); // Auto-flips if min > max
+    Vector2 GetCenter() const;
+    Vector2 GetExtents() const;
+    bool Contains(const Vector2& point) const;
+    bool Intersects(const Rect& other) const;
+    bool Intersects(const Circle& circle) const;
+};
+```
+
+> **Note:** Like AABB, the constructor automatically flips components so that `min <= max` per axis.
+
+**Center and Extents**
+
+$$\mathbf{center} = \frac{\mathbf{min} + \mathbf{max}}{2}$$
+
+$$\mathbf{extents} = \frac{\mathbf{max} - \mathbf{min}}{2}$$
+
+**Rect-Rect Intersection**
+
+$$\text{intersects} = (\min_1 \leq \max_2) \land (\max_1 \geq \min_2) \text{ for both axes}$$
+
+**Rect-Circle Intersection (Closest Point)**
+
+Clamp the circle center to the rect bounds, then check distance:
+
+$$\mathbf{closest} = \text{clamp}(\mathbf{c}, \mathbf{min}, \mathbf{max})$$
+
+$$\|\mathbf{closest} - \mathbf{c}\|^2 \leq r^2$$
+
+---
+
+### 3D Collision Primitives
 
 #### Ray
 
@@ -752,6 +815,44 @@ $$\mathbf{extents} = \frac{\mathbf{max} - \mathbf{min}}{2}$$
 **AABB-AABB Intersection**
 
 $$\text{intersects} = (\min_1 \leq \max_2) \land (\max_1 \geq \min_2) \text{ for all axes}$$
+
+#### Capsule
+
+```cpp
+struct Capsule {
+    Vector3 start;
+    Vector3 end;
+    float radius;
+
+    Capsule();                              // start=(0,0,0), end=(0,0,0), radius=0
+    Capsule(const Vector3& start, const Vector3& end, float radius);
+    bool Contains(const Vector3& point) const;
+    bool Intersects(const Sphere& sphere) const;
+    bool Intersects(const Capsule& other) const;
+};
+```
+
+A capsule is the Minkowski sum of a line segment and a sphere — the set of all points within `radius` distance of the segment from `start` to `end`.
+
+**Closest Point on Segment**
+
+$$t = \text{clamp}\left(\frac{(\mathbf{p} - \mathbf{a}) \cdot (\mathbf{b} - \mathbf{a})}{\|\mathbf{b} - \mathbf{a}\|^2}, 0, 1\right)$$
+
+$$\mathbf{closest} = \mathbf{a} + t(\mathbf{b} - \mathbf{a})$$
+
+**Contains Point**
+
+$$\|\mathbf{closest} - \mathbf{p}\|^2 \leq r^2$$
+
+**Capsule-Sphere Intersection**
+
+$$\text{dist}^2(\text{segment}, \mathbf{c}_{\text{sphere}}) \leq (r_{\text{capsule}} + r_{\text{sphere}})^2$$
+
+**Capsule-Capsule Intersection**
+
+$$\text{dist}^2(\text{segment}_1, \text{segment}_2) \leq (r_1 + r_2)^2$$
+
+Segment-to-segment distance uses the standard algorithm from *Real-Time Collision Detection* (Ericson), handling degenerate cases (point-point, point-segment, parallel segments).
 
 ---
 
@@ -885,11 +986,27 @@ if (box1.Intersects(box2)) {
     // Boxes overlap
 }
 
+// 2D collision
+Circle circle(Vector2(0.0f, 0.0f), 5.0f);
+Rect rect(Vector2(-3.0f, -3.0f), Vector2(3.0f, 3.0f));
+
+if (rect.Intersects(circle)) {
+    // Rect and circle overlap
+}
+
+// 3D capsule collision
+Capsule capsule(Vector3(0, 0, 0), Vector3(0, 10, 0), 2.0f);
+Sphere sphere(Vector3(4, 5, 0), 3.0f);
+
+if (capsule.Intersects(sphere)) {
+    // Capsule and sphere overlap
+}
+
 // Detect ray origin inside a sphere
-Sphere sphere(Vector3::Zero, 10.0f);
+Sphere bigSphere(Vector3::Zero, 10.0f);
 Ray ray2(Vector3::Zero, Vector3::UnitZ); // Origin at center
 float signedDist;
-if (IntersectsSigned(ray2, sphere, signedDist)) {
+if (IntersectsSigned(ray2, bigSphere, signedDist)) {
     // signedDist < 0 means origin is inside the sphere
 }
 ```

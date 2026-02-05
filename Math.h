@@ -408,7 +408,34 @@ struct Quaternion : public DirectX::XMFLOAT4 {
 bool operator==(const Quaternion& a, const Quaternion& b);
 bool operator!=(const Quaternion& a, const Quaternion& b);
 
-// Collision Primitives
+// 2D Collision Primitives
+struct Circle {
+  Vector2 center;
+  float radius;
+
+  Circle();
+  Circle(const Vector2& center, float radius);
+
+  bool Contains(const Vector2& point) const;
+  bool Intersects(const Circle& other) const;
+};
+
+struct Rect {
+  Vector2 min;
+  Vector2 max;
+
+  Rect();
+  Rect(const Vector2& min, const Vector2& max);
+
+  Vector2 GetCenter() const;
+  Vector2 GetExtents() const;
+
+  bool Contains(const Vector2& point) const;
+  bool Intersects(const Rect& other) const;
+  bool Intersects(const Circle& circle) const;
+};
+
+// 3D Collision Primitives
 struct Ray {
   Vector3 origin;
   Vector3 direction;
@@ -458,6 +485,19 @@ struct AABB {
 
   void Encapsulate(const Vector3& point);
   void Encapsulate(const AABB& other);
+};
+
+struct Capsule {
+  Vector3 start;
+  Vector3 end;
+  float radius;
+
+  Capsule();
+  Capsule(const Vector3& start, const Vector3& end, float radius);
+
+  bool Contains(const Vector3& point) const;
+  bool Intersects(const Sphere& sphere) const;
+  bool Intersects(const Capsule& other) const;
 };
 
 // Intersection tests

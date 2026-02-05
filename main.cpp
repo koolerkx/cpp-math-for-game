@@ -806,6 +806,127 @@ void TestEdgeCases() {
   std::cout << "  Edge cases: PASSED" << std::endl;
 }
 
+void Test2DCollision() {
+  std::cout << "Testing 2D collision primitives..." << std::endl;
+
+  // Circle construction
+  Math::Circle circle(Math::Vector2(0.0f, 0.0f), 5.0f);
+  assert(ApproxEqual(circle.center, Math::Vector2::Zero));
+  assert(ApproxEqual(circle.radius, 5.0f));
+
+  // Circle default constructor
+  Math::Circle defaultCircle;
+  assert(ApproxEqual(defaultCircle.center, Math::Vector2::Zero));
+  assert(ApproxEqual(defaultCircle.radius, 0.0f));
+
+  // Circle Contains
+  assert(circle.Contains(Math::Vector2(1.0f, 1.0f)));
+  assert(circle.Contains(Math::Vector2(5.0f, 0.0f)));
+  assert(!circle.Contains(Math::Vector2(6.0f, 0.0f)));
+
+  // Circle vs Circle - overlapping
+  Math::Circle circle2(Math::Vector2(3.0f, 0.0f), 3.0f);
+  assert(circle.Intersects(circle2));
+
+  // Circle vs Circle - separated
+  Math::Circle circle3(Math::Vector2(100.0f, 0.0f), 1.0f);
+  assert(!circle.Intersects(circle3));
+
+  // Circle vs Circle - touching
+  Math::Circle circle4(Math::Vector2(10.0f, 0.0f), 5.0f);
+  assert(circle.Intersects(circle4));
+
+  // Rect construction with auto-flip
+  Math::Rect rect(Math::Vector2(5.0f, 5.0f), Math::Vector2(-5.0f, -5.0f));
+  assert(ApproxEqual(rect.min, Math::Vector2(-5.0f, -5.0f)));
+  assert(ApproxEqual(rect.max, Math::Vector2(5.0f, 5.0f)));
+
+  // Rect default constructor
+  Math::Rect defaultRect;
+  assert(ApproxEqual(defaultRect.min, Math::Vector2::Zero));
+  assert(ApproxEqual(defaultRect.max, Math::Vector2::Zero));
+
+  // Rect GetCenter / GetExtents
+  assert(ApproxEqual(rect.GetCenter(), Math::Vector2::Zero));
+  assert(ApproxEqual(rect.GetExtents(), Math::Vector2(5.0f, 5.0f)));
+
+  // Rect Contains
+  assert(rect.Contains(Math::Vector2(0.0f, 0.0f)));
+  assert(rect.Contains(Math::Vector2(5.0f, 5.0f)));
+  assert(!rect.Contains(Math::Vector2(6.0f, 0.0f)));
+
+  // Rect vs Rect - overlapping
+  Math::Rect rect2(Math::Vector2(0.0f, 0.0f), Math::Vector2(10.0f, 10.0f));
+  assert(rect.Intersects(rect2));
+
+  // Rect vs Rect - separated
+  Math::Rect rect3(Math::Vector2(20.0f, 20.0f), Math::Vector2(30.0f, 30.0f));
+  assert(!rect.Intersects(rect3));
+
+  // Rect vs Circle - overlapping
+  Math::Circle circleNearRect(Math::Vector2(7.0f, 0.0f), 3.0f);
+  assert(rect.Intersects(circleNearRect));
+
+  // Rect vs Circle - separated
+  Math::Circle circleFarFromRect(Math::Vector2(100.0f, 100.0f), 1.0f);
+  assert(!rect.Intersects(circleFarFromRect));
+
+  // Rect vs Circle - edge touching
+  Math::Circle circleEdge(Math::Vector2(8.0f, 0.0f), 3.0f);
+  assert(rect.Intersects(circleEdge));
+
+  std::cout << "  2D collision primitives: PASSED" << std::endl;
+}
+
+void TestCapsule() {
+  std::cout << "Testing Capsule..." << std::endl;
+
+  // Construction
+  Math::Capsule capsule(Math::Vector3(0.0f, 0.0f, 0.0f), Math::Vector3(0.0f, 10.0f, 0.0f), 2.0f);
+  assert(ApproxEqual(capsule.start, Math::Vector3::Zero));
+  assert(ApproxEqual(capsule.end, Math::Vector3(0.0f, 10.0f, 0.0f)));
+  assert(ApproxEqual(capsule.radius, 2.0f));
+
+  // Default constructor
+  Math::Capsule defaultCapsule;
+  assert(ApproxEqual(defaultCapsule.start, Math::Vector3::Zero));
+  assert(ApproxEqual(defaultCapsule.end, Math::Vector3::Zero));
+  assert(ApproxEqual(defaultCapsule.radius, 0.0f));
+
+  // Contains - point near segment
+  assert(capsule.Contains(Math::Vector3(1.0f, 5.0f, 0.0f)));
+  assert(capsule.Contains(Math::Vector3(0.0f, 5.0f, 0.0f)));
+
+  // Contains - point far from segment
+  assert(!capsule.Contains(Math::Vector3(10.0f, 5.0f, 0.0f)));
+
+  // Contains - point near endpoint
+  assert(capsule.Contains(Math::Vector3(0.0f, -1.5f, 0.0f)));
+  assert(!capsule.Contains(Math::Vector3(0.0f, -3.0f, 0.0f)));
+
+  // Intersects with Sphere - overlapping
+  Math::Sphere sphere(Math::Vector3(4.0f, 5.0f, 0.0f), 3.0f);
+  assert(capsule.Intersects(sphere));
+
+  // Intersects with Sphere - separated
+  Math::Sphere sphereFar(Math::Vector3(100.0f, 5.0f, 0.0f), 1.0f);
+  assert(!capsule.Intersects(sphereFar));
+
+  // Capsule vs Capsule - overlapping (parallel capsules)
+  Math::Capsule capsule2(Math::Vector3(3.0f, 0.0f, 0.0f), Math::Vector3(3.0f, 10.0f, 0.0f), 2.0f);
+  assert(capsule.Intersects(capsule2));
+
+  // Capsule vs Capsule - separated
+  Math::Capsule capsule3(Math::Vector3(100.0f, 0.0f, 0.0f), Math::Vector3(100.0f, 10.0f, 0.0f), 1.0f);
+  assert(!capsule.Intersects(capsule3));
+
+  // Capsule vs Capsule - crossing (perpendicular)
+  Math::Capsule capsule4(Math::Vector3(-5.0f, 5.0f, 0.0f), Math::Vector3(5.0f, 5.0f, 0.0f), 1.0f);
+  assert(capsule.Intersects(capsule4));
+
+  std::cout << "  Capsule: PASSED" << std::endl;
+}
+
 void TestViewProjectionMatrices() {
   std::cout << "Testing view/projection matrices..." << std::endl;
 
@@ -856,6 +977,8 @@ int main() {
   TestTransformNormal();
   TestQuaternion();
   TestCollisionPrimitives();
+  Test2DCollision();
+  TestCapsule();
   TestIntersections();
   TestViewProjectionMatrices();
   TestEdgeCases();

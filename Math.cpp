@@ -4,7 +4,6 @@
 #include <cmath>
 #include <limits>
 
-
 using namespace DirectX;
 
 namespace Math {
@@ -1118,6 +1117,142 @@ void AABB::Encapsulate(const Vector3& point) {
 void AABB::Encapsulate(const AABB& other) {
   min = Vector3::Min(min, other.min);
   max = Vector3::Max(max, other.max);
+}
+
+// Circle Implementation
+Circle::Circle() : center(Vector2::Zero), radius(0.0f) {
+}
+
+Circle::Circle(const Vector2& center, float radius) : center(center), radius(radius) {
+}
+
+bool Circle::Contains(const Vector2& point) const {
+  return Vector2::DistanceSquared(center, point) <= radius * radius;
+}
+
+bool Circle::Intersects(const Circle& other) const {
+  float radiusSum = radius + other.radius;
+  return Vector2::DistanceSquared(center, other.center) <= radiusSum * radiusSum;
+}
+
+// Rect Implementation
+Rect::Rect() : min(Vector2::Zero), max(Vector2::Zero) {
+}
+
+Rect::Rect(const Vector2& min, const Vector2& max) : min(Vector2::Min(min, max)), max(Vector2::Max(min, max)) {
+}
+
+Vector2 Rect::GetCenter() const {
+  return (min + max) * 0.5f;
+}
+
+Vector2 Rect::GetExtents() const {
+  return (max - min) * 0.5f;
+}
+
+bool Rect::Contains(const Vector2& point) const {
+  return point.x >= min.x && point.x <= max.x && point.y >= min.y && point.y <= max.y;
+}
+
+bool Rect::Intersects(const Rect& other) const {
+  return min.x <= other.max.x && max.x >= other.min.x && min.y <= other.max.y && max.y >= other.min.y;
+}
+
+bool Rect::Intersects(const Circle& circle) const {
+  float closestX = Clamp(circle.center.x, min.x, max.x);
+  float closestY = Clamp(circle.center.y, min.y, max.y);
+  Vector2 closest(closestX, closestY);
+  return Vector2::DistanceSquared(closest, circle.center) <= circle.radius * circle.radius;
+}
+
+// Capsule helpers
+namespace {
+
+Vector3 ClosestPointOnSegment(const Vector3& a, const Vector3& b, const Vector3& p) {
+  Vector3 ab = b - a;
+  float abLenSq = ab.LengthSquared();
+  if (NearZero(abLenSq, 0.000001f)) return a;
+  float t = Clamp((p - a).Dot(ab) / abLenSq, 0.0f, 1.0f);
+  return a + ab * t;
+}
+
+float SegmentDistanceSquared(const Vector3& p1, const Vector3& q1, const Vector3& p2, const Vector3& q2) {
+  Vector3 d1 = q1 - p1;
+  Vector3 d2 = q2 - p2;
+  Vector3 r = p1 - p2;
+
+  float a = d1.LengthSquared();
+  float e = d2.LengthSquared();
+  float f = d2.Dot(r);
+
+  // Both segments degenerate to points
+  if (NearZero(a, 0.000001f) && NearZero(e, 0.000001f)) {
+    return (p1 - p2).LengthSquared();
+  }
+
+  float s, t;
+
+  // First segment degenerates to a point
+  if (NearZero(a, 0.000001f)) {
+    s = 0.0f;
+    t = Clamp(f / e, 0.0f, 1.0f);
+  } else {
+    float c = d1.Dot(r);
+    // Second segment degenerates to a point
+    if (NearZero(e, 0.000001f)) {
+      t = 0.0f;
+      s = Clamp(-c / a, 0.0f, 1.0f);
+    } else {
+      float b = d1.Dot(d2);
+      float denom = a * e - b * b;
+
+      if (!NearZero(denom, 0.000001f)) {
+        s = Clamp((b * f - c * e) / denom, 0.0f, 1.0f);
+      } else {
+        s = 0.0f;
+      }
+
+      t = (b * s + f) / e;
+
+      if (t < 0.0f) {
+        t = 0.0f;
+        s = Clamp(-c / a, 0.0f, 1.0f);
+      } else if (t > 1.0f) {
+        t = 1.0f;
+        s = Clamp((b - c) / a, 0.0f, 1.0f);
+      }
+    }
+  }
+
+  Vector3 closest1 = p1 + d1 * s;
+  Vector3 closest2 = p2 + d2 * t;
+  return (closest1 - closest2).LengthSquared();
+}
+
+}  // namespace
+
+// Capsule Implementation
+Capsule::Capsule() : start(Vector3::Zero), end(Vector3::Zero), radius(0.0f) {
+}
+
+Capsule::Capsule(const Vector3& start, const Vector3& end, float radius) : start(start), end(end), radius(radius) {
+}
+
+bool Capsule::Contains(const Vector3& point) const {
+  Vector3 closest = ClosestPointOnSegment(start, end, point);
+  return Vector3::DistanceSquared(closest, point) <= radius * radius;
+}
+
+bool Capsule::Intersects(const Sphere& sphere) const {
+  Vector3 closest = ClosestPointOnSegment(start, end, sphere.center);
+  float radiusSum = radius + sphere.radius;
+  return Vector3::DistanceSquared(closest, sphere.center) <= radiusSum * radiusSum;
+}
+
+bool Capsule::Intersects(const Capsule& other) const {
+  float distSq = SegmentDistanceSquared(start, end, other.start, other.end);
+  float radiusSum = radius + other.radius;
+  return distSq <= radiusSum * radiusSum;
 }
 
 // Intersection Tests
